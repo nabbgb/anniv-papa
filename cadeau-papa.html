@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Surprise 🎁</title>
+<style>
+  :root{
+    --bg:#000; --txt:#fff; --accent:#FFD166;
+    --btn:#1f8fff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  button{cursor:pointer;border:0;padding:.9rem 1.15rem;border-radius:14px;font-weight:600}
+  .btn-primary{background:var(--btn);color:#fff;box-shadow:0 8px 20px rgba(31,143,255,.35)}
+  .btn-ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+  .btn-link{background:transparent;color:#9ecbff;text-decoration:underline;padding:0}
+
+  .hidden{display:none !important}
+
+  /* Intro AU-DESSUS */
+  .screen{position:fixed;inset:0;display:grid;place-items:center}
+  .intro{background:#000; z-index:10; transition:opacity .6s ease}
+  .intro.gone{opacity:0; pointer-events:none}
+
+  /* Message au centre en carte lisible */
+  .wish{
+    position:absolute; inset:0; display:grid; place-items:center;
+    opacity:0; transform:scale(.92); transition:opacity .5s ease, transform .5s ease;
+    pointer-events:none;
+  }
+  .wish.show{opacity:1; transform:scale(1)}
+  .wish .card{
+    max-width:min(90vw,780px);
+    background:rgba(0,0,0,.55);
+    backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.2);
+    border-radius:18px;
+    padding:1.2rem 1.4rem;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+    text-align:center;
+  }
+  .wish h1{
+    font-size:clamp(2rem,6vw,4rem); margin:.2rem 0 0;
+    background:linear-gradient(90deg,#fff,var(--accent),#fff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 14px rgba(255,209,102,.25);
+    animation:pulse 1.2s ease-in-out infinite alternate;
+  }
+  .wish p{opacity:.9;margin:.6rem 0 0}
+  @keyframes pulse{to{transform:translateY(-2px)}}
+
+  /* Confettis au-dessus */
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:15;}
+
+  /* Scène en dessous de l'intro */
+  .stage{
+    position:fixed; inset:0; z-index:1; overflow:hidden;
+    background:#000; /* back-up si pas d'image */
+  }
+  /* Une SEULE image en fond, couvrant tout l'écran */
+  .stage::before{
+    content:""; position:absolute; inset:0;
+    background: url('affiche.png') center/cover no-repeat;
+    filter: none; /* tu peux ajuster (brightness/contrast) si besoin */
+  }
+
+  /* Deux rideaux qui cachent l’image : chacun fait 50% */
+  .cover{
+    position:absolute; top:0; bottom:0; width:50%;
+    background:#000; /* noir total au départ */
+    transition:transform .9s cubic-bezier(.22,1,.36,1);
+    will-change:transform;
+    pointer-events:none; /* ne bloque pas les clics des boutons */
+  }
+  .cover.left{ left:0; transform:translateX(0); }
+  .cover.right{ right:0; transform:translateX(0); }
+
+  /* Quand on “ouvre” chaque rideau : ils glissent hors de l’écran */
+  .cover.left.open{ transform:translateX(-100%); }
+  .cover.right.open{ transform:translateX(100%); }
+
+  /* Boutons en coins */
+  .corner{
+    position:fixed; top:16px; z-index:20; display:flex; align-items:center; gap:8px;
+  }
+  .corner.left{ left:16px }
+  .corner.right{ right:16px }
+
+  .nudge{font-size:20px;opacity:.8;animation:wiggle .9s ease-in-out infinite;user-select:none}
+  @keyframes wiggle{0%{transform:translateX(0)}50%{transform:translateX(4px)}100%{transform:translateX(0)}}
+
+  /* CTA final au-dessus */
+  .final-cta{
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:25; text-align:center; gap:.5rem; display:flex; flex-direction:column
+  }
+
+  .fade-in{animation:fade .6s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none}}
+
+  .final-cta{
+  position:fixed;
+  inset:0; /* prend tout l'écran */
+  display:flex;
+  flex-direction:column;
+  justify-content:center; /* centre verticalement */
+  align-items:center;     /* centre horizontalement */
+  gap:.5rem;
+  z-index:25;
+  text-align:center;
+}
+
+</style>
+</head>
+<body>
+<noscript style="color:white;position:fixed;inset:auto 0 10px 0;text-align:center">Active JavaScript pour voir la surprise 🎉</noscript>
+
+<!-- Confettis -->
+<canvas id="confetti" class="hidden" aria-hidden="true"></canvas>
+
+<!-- Intro -->
+<section class="screen intro" id="intro">
+  <button class="btn-primary cta" id="openGift">🎁 Clique pour ouvrir ton cadeau</button>
+  <div class="wish" id="wish" role="status" aria-live="polite">
+    <div class="card">
+      <h1>Joyeux anniversaire papa 🎉</h1>
+      <p>Prépare-toi, la surprise arrive…</p>
+    </div>
+  </div>
+</section>
+
+<!-- Boutons coin -->
+<div class="corner left hidden" id="leftCorner">
+  <button class="btn-ghost" id="revealLeft">Clique ici (gauche)</button>
+</div>
+<div class="corner left hidden" id="nudgeRight" style="top:64px">
+  <span class="nudge">➡️</span><span style="opacity:.8">Ensuite en haut à droite</span>
+</div>
+<div class="corner right hidden" id="rightCorner">
+  <button class="btn-ghost" id="revealRight">Clique ici (droite)</button>
+</div>
+
+<!-- Scène avec image + rideaux -->
+<section class="stage" aria-label="Image surprise">
+  <div class="cover left" id="coverLeft" aria-hidden="true"></div>
+  <div class="cover right" id="coverRight" aria-hidden="true"></div>
+</section>
+
+<!-- CTA final -->
+<div class="final-cta hidden" id="finalCta">
+  <button class="btn-primary" id="addCalendar">🗓️ Réserve le 21 janvier en cliquant sur le bouton</button>
+</div>
+
+<script>
+window.addEventListener('load', function(){
+  const $ = id => document.getElementById(id);
+  const intro = $('intro'), wish = $('wish'), openGift = $('openGift'), confetti = $('confetti');
+  const leftCorner = $('leftCorner'), rightCorner = $('rightCorner'), nudgeRight = $('nudgeRight');
+  const coverLeft = $('coverLeft'), coverRight = $('coverRight');
+  const finalCta = $('finalCta'), addCalendar = $('addCalendar'), downloadIcs = $('downloadIcs');
+
+  let leftOpened = false, rightOpened = false;
+
+  function show(el){ el.classList.remove('hidden'); }
+  function hide(el){ el.classList.add('hidden'); }
+
+  /* Confetti simple */
+  const Confetti = (() => {
+    let ctx, W, H, parts = [], running = false, raf;
+    const colors = ['#ffd166','#ef476f','#06d6a0','#118ab2','#ffe66d','#8ecae6','#ffadad'];
+    function resize(){ W = confetti.width = innerWidth; H = confetti.height = innerHeight; }
+    function spawn(n=220){
+      parts = [];
+      for(let i=0;i<n;i++){
+        parts.push({x:Math.random()*W,y:-20-Math.random()*H*.6,r:4+Math.random()*6,c:colors[(Math.random()*colors.length)|0],vx:-2+Math.random()*4,vy:2+Math.random()*3,rot:Math.random()*Math.PI,vr:-.2+Math.random()*.4,drag:.995+Math.random()*.004});
+      }
+    }
+    function step(){
+      ctx.clearRect(0,0,W,H);
+      for(const p of parts){
+        p.vx*=p.drag; p.vy = p.vy*p.drag + .07; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
+        if(p.y>H+20){ p.y=-20; p.x=Math.random()*W; }
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle=p.c;
+        ctx.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7); ctx.restore();
+      }
+      if(running) raf = requestAnimationFrame(step);
+    }
+    return {
+      start(ms=2600){
+        show(confetti);
+        const ctx2 = confetti.getContext('2d'); if(!ctx2) return;
+        ctx = ctx2; resize(); spawn(); running = true; step();
+        addEventListener('resize', resize); setTimeout(()=>this.stop(), ms);
+      },
+      stop(){ running=false; cancelAnimationFrame(raf); hide(confetti); }
+    };
+  })();
+
+  /* Étape 1 : ouverture du cadeau */
+  openGift.addEventListener('click', () => {
+    openGift.disabled = true;
+    wish.classList.add('show');    // carte lisible
+    Confetti.start(3000);
+
+    // Montre le bouton haut-gauche
+    setTimeout(()=>{ show(leftCorner); leftCorner.classList.add('fade-in'); }, 1200);
+
+    // Nettoyage visuel : retirer le message, puis faire disparaître l'intro
+    setTimeout(()=>{
+      wish.classList.remove('show');
+      intro.classList.add('gone');
+    }, 2200);
+  });
+
+  /* Étape 2 : ouvrir le rideau gauche (on révèle exactement 50% gauche) */
+  $('revealLeft').addEventListener('click', () => {
+    coverLeft.classList.add('open'); // translateX(-100%)
+    leftOpened = true;
+    show(nudgeRight);
+    // Afficher le bouton droite après un petit délai
+    setTimeout(()=>{
+      show(rightCorner); rightCorner.classList.add('fade-in');
+      setTimeout(()=> hide(nudgeRight), 1800);
+    }, 400);
+    maybeShowFinal();
+  });
+
+  /* Étape 3 : ouvrir le rideau droit (on révèle exactement 50% droite) */
+  $('revealRight').addEventListener('click', () => {
+    coverRight.classList.add('open'); // translateX(100%)
+    rightOpened = true;
+    maybeShowFinal();
+  });
+
+  function maybeShowFinal(){
+    if(leftOpened && rightOpened){
+      setTimeout(()=>{ show(finalCta); finalCta.classList.add('fade-in'); }, 500);
+    }
+  }
+
+  /* Google Calendar — 21/01/2026, 19:00–22:00 Europe/Paris */
+  addCalendar.addEventListener('click', () => {
+    const title = encodeURIComponent("OM vs Liverpool - Cadeau d'anniversaire 🎁");
+    const details = encodeURIComponent("Surprise : match à l’Orange Vélodrome !");
+    const location = encodeURIComponent("Orange Vélodrome, 3 Bd Michelet, 13008 Marseille");
+    const start='20260121T190000', end='20260121T220000', tz='Europe/Paris';
+    const url=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${location}&ctz=${tz}`;
+    window.open(url,'_blank','noopener');
+  });
+
+  /* .ics fallback */
+  downloadIcs.addEventListener('click', () => {
+    const dtStart='20260121T180000Z', dtEnd='20260121T210000Z';
+    const ics=[
+      'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Anniv Surprise//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+      'BEGIN:VEVENT','UID:'+Date.now()+'@surprise.local',
+      'DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
+      'DTSTART:'+dtStart,'DTEND:'+dtEnd,
+      'SUMMARY:OM vs Liverpool - Cadeau d\\,anniversaire 🎁',
+      'DESCRIPTION:Surprise : match à l’Orange Vélodrome !',
+      'LOCATION:Orange Vélodrome\\, 3 Bd Michelet\\, 13008 Marseille',
+      'END:VEVENT','END:VCALENDAR'
+    ].join('\r\n');
+    const blob=new Blob([ics],{type:'text/calendar;charset=utf-8'}), url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='reservation-21-01-2026.ics'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+});
+</script>
+</body>
+</html>
